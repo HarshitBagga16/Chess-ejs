@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chess Game</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        .chessboard {
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            grid-template-rows: repeat(8, minmax(0, 1fr));
+            width: 400px;
+            height: 400px;
+            transform: rotate(0deg);
+            border: 3px solid #8b4513;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .piece.white {
+            color: white;
+            filter: drop-shadow(0 0 2px rgba(0, 0, 0, 1));
+        }
+
+        .piece.black {
+            color: black;
+        }
+
+        .flipped {
+            transform: rotate(180deg);
+        }
+
+        .square {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.2s ease;
+        }
+
+        .square.light {
+            background-color: #f0d9b5;
+        }
+
+        .square.dark {
+            background-color: #b58863;
+        }
+
+        /* Selected square highlighting */
+        .square.selected {
+            background-color: #7b61ff !important;
+            box-shadow: inset 0 0 0 3px #4f46e5;
+        }
+
+        /* Legal move highlighting */
+        .square.legal-move {
+            position: relative;
+        }
+
+        .square.legal-move::before {
+            content: '';
+            position: absolute;
+            width: 25%;
+            height: 25%;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Legal move with capture highlighting */
+        .square.legal-move:has(.piece)::before {
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 0, 0, 0.3);
+            border-radius: 0;
+            border: 3px solid #dc2626;
+        }
+
+        .piece {
+            font-size: 36px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .piece.draggable {
+            cursor: grab;
+        }
+
+        .piece.draggable:hover {
+            transform: scale(1.1);
+        }
+
+        .dragging {
+            opacity: 0.5;
+        }
+
+        /* Rotate pieces for black player */
+        .flipped .piece {
+            transform: rotate(180deg);
+        }
+
+        /* Game info panel */
+        .game-info {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: Arial, sans-serif;
+            min-width: 200px;
+            backdrop-filter: blur(10px);
+        }
+
+        .turn-indicator {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+            padding: 10px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .undo-button {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s ease;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .undo-button:hover {
+            background: #b91c1c;
+        }
+
+        .shortcut-hint {
+            font-size: 12px;
+            opacity: 0.7;
+            text-align: center;
+        }
+
+        /* Move history panel */
+        .move-history {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            font-family: Arial, sans-serif;
+            max-width: 300px;
+            max-height: 200px;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        .move-history h3 {
+            margin: 0 0 15px 0;
+            font-size: 16px;
+            text-align: center;
+        }
+
+        .move-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-size: 12px;
+        }
+
+        .move-item {
+            padding: 2px 5px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .move-number {
+            grid-column: 1 / -1;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 5px;
+            color: #fbbf24;
+        }
+
+        /* Game container */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+        }
+
+        .game-title {
+            color: white;
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .chessboard {
+                width: 300px;
+                height: 300px;
+            }
+            
+            .piece {
+                font-size: 28px;
+            }
+            
+            .game-info, .move-history {
+                position: static;
+                margin: 10px;
+                max-width: none;
+            }
+            
+            .game-container {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">Chess Game</h1>
+        
+        <div class="chessboard w-96 h-96">
+            <!-- Chess board will be rendered here -->
+        </div>
+        
+        <!-- Game Info Panel -->
+        <div class="game-info">
+            <div class="turn-indicator" id="turnIndicator">
+                White's Turn
+            </div>
+            <button class="undo-button" onclick="undoMove()">
+                Undo Move
+            </button>
+            <button class="undo-button" style="background: #059669;" onclick="resetGame()">
+                Reset Game
+            </button>
+            <div class="shortcut-hint">
+                Ctrl+Z to undo
+            </div>
+        </div>
+        
+        <!-- Move History Panel -->
+        <div class="move-history">
+            <h3>Move History</h3>
+            <div class="move-list" id="moveList">
+                <!-- Move history will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js" integrity="sha384-mkQ3/7FUtcGyoppY6bz/PORYoGqOl7/aSUMn2ymDOJcapfS6PHqxhRTMh1RR0Q6+" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" integrity="sha512-xRllwz2gdZciIB+AkEbeq+gVhX8VB8XsfqeFbUh+SzHlN96dEduwtTuVuc2u9EROlmW9+yhRlxjif66ORpsgVA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="/js/chessgame.js"></script>
+</body>
+</html>
